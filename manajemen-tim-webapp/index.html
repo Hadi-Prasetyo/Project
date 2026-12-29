@@ -229,6 +229,7 @@ table.t{width:100%;border-collapse:separate;border-spacing:0}
       <button class="role" data-role="karyawan"><strong>Karyawan</strong><small>Lihat absensi, jadwal, slip, dan KPI sendiri. Ajukan izin.</small></button>
     </div>
     <div id="l-emp-wrap" hidden><label>Akun karyawan Anda<select id="l-emp"></select></label></div>
+    <div id="l-kode-wrap" hidden><label>Kode login (dari HRD atau Owner)<input id="l-kode" inputmode="numeric" autocomplete="off" placeholder="6 digit"></label></div>
     <button class="btn block" id="l-go" disabled style="margin-top:14px">Pilih peran dulu</button>
   </div>
 </div>
@@ -380,8 +381,8 @@ table.t{width:100%;border-collapse:separate;border-spacing:0}
       </div>
       <div class="card">
         <div class="toolbar"><h2>Anggota & divisi</h2><div class="search"><input placeholder="Cari karyawan" data-q="dv-emps" aria-label="Cari karyawan"></div></div>
-        <div class="tbl-wrap"><table class="t"><thead><tr><th>Karyawan</th><th>Divisi</th></tr></thead><tbody id="dv-emps"></tbody></table></div>
-        <p class="hint">Pilih divisi dari dropdown untuk menempatkan karyawan. Dropdown ini memengaruhi filter di grup jadwal.</p>
+        <div class="tbl-wrap"><table class="t"><thead><tr><th>Karyawan</th><th>Divisi</th><th>Kode login</th></tr></thead><tbody id="dv-emps"></tbody></table></div>
+        <p class="hint">Kode login diberikan ke karyawan agar bisa masuk ke akunnya. Buat ulang kode jika bocor. Pilih divisi dari dropdown untuk menempatkan karyawan. Dropdown ini memengaruhi filter di grup jadwal.</p>
       </div>
     </section>
 
@@ -787,9 +788,14 @@ function renderDivisi(){
     <td><select data-dv-emp="${e.id}" ${can('divisi.edit') ? '' : 'disabled'} style="max-width:280px" aria-label="Divisi ${esc(e.nama)}">
       <option value="">Belum ada divisi</option>
       ${S.divisi.map(d => `<option value="${d.id}" ${e.divisi == d.id ? 'selected' : ''}>${esc(d.nama)}</option>`).join('')}
-    </select></td></tr>`).join('') || '<tr><td colspan="2" class="empty">Belum ada karyawan.</td></tr>';
+    </select></td><td><span class="chip info">${esc(e.kode || '-')}</span> ${can('karyawan.edit') ? `<button class="sm" data-regen="${e.id}">Buat ulang</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">Belum ada karyawan.</td></tr>';
 }
 
+function genKode(){
+  let k;
+  do { k = String(Math.floor(100000 + Math.random() * 900000)); } while(S.emp.some(e => e.kode === k));
+  return k;
+}
 function renderSlip(){
   const bulan = $('s-bulan').value, rate = Number($('s-rate').value) || 0;
   $('s-list').innerHTML = visibleEmps().map(e => {
@@ -960,6 +966,7 @@ document.querySelectorAll('.role').forEach(b => b.onclick = () => {
   pendingRole = b.dataset.role;
   document.querySelectorAll('.role').forEach(x => x.classList.toggle('sel', x === b));
   $('l-emp-wrap').hidden = pendingRole === 'owner';
+  $('l-kode-wrap').hidden = pendingRole === 'owner';
   $('l-go').disabled = false;
   $('l-go').textContent = 'Masuk sebagai ' + ROLES[pendingRole].label;
 });
@@ -971,6 +978,15 @@ $('l-go').onclick = () => {
     ROLE = null;
     return;
   }
+  if(ROLE !== 'owner' && S.emp.length){
+    const emp = S.emp.find(e => e.id == Number($('l-emp').value));
+    if(!emp || $('l-kode').value.trim() !== emp.kode){
+      $('l-kode').classList.add('err');
+      toast('Kode login tidak cocok. Minta kode ke HRD atau Owner.', 'bad');
+      ROLE = null;
+      return;
+    }
+  }
   ME = ROLE === 'owner' || !S.emp.length ? null : Number($('l-emp').value);
   applyRole();
 };
@@ -979,6 +995,8 @@ $('logout').onclick = () => {
   document.querySelectorAll('.role').forEach(x => x.classList.remove('sel'));
   $('l-go').disabled = true; $('l-go').textContent = 'Pilih peran dulu';
   $('l-emp-wrap').hidden = true;
+  $('l-kode-wrap').hidden = true;
+  $('l-kode').value = '';
   $('app').hidden = true; $('login').hidden = false;
 };
 
@@ -1077,13 +1095,14 @@ $('k-add').onclick = () => {
     tunjangan: Number($('k-tunj').value) || 0,
     target: Number($('k-target').value) || 100,
     capaian: 0,
-    bobot: Number($('k-bobot').value) || 0
+    bobot: Number($('k-bobot').value) || 0,
+    kode: genKode()
   };
   S.emp.push(emp);
   ['k-nama','k-gaji'].forEach(id => $(id).value = '');
   $('k-tunj').value = '0';
   renderAll();
-  toast(`Karyawan ${emp.nama} ditambahkan.`);
+  toast(`Karyawan ${emp.nama} ditambahkan. Kode login: ${emp.kode}`);
 };
 
 /* ---------- Divisi ---------- */
@@ -1106,6 +1125,16 @@ document.addEventListener('change', e => {
     renderAll();
     toast(`Divisi ${emp.nama}: ${divName(emp.divisi)}.`);
   }
+});
+
+/* ---------- Kode login karyawan ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-regen]'); if(!b) return;
+  if(!can('karyawan.edit')) return;
+  const emp = S.emp.find(x => x.id == b.dataset.regen); if(!emp) return;
+  emp.kode = genKode();
+  renderAll();
+  toast(`Kode login ${emp.nama} dibuat ulang: ${emp.kode}`);
 });
 
 /* ---------- Aksi input lain ---------- */
@@ -1434,6 +1463,7 @@ function loadAll(){
     if(!d || !d.S) return;
     Object.keys(S).forEach(k => { if(Array.isArray(d.S[k])) S[k] = d.S[k]; });
     nid = Math.max(nid, Number(d.nid) || 0);
+    S.emp.forEach(e => { if(!e.kode) e.kode = genKode(); });
     $('l-emp').innerHTML = S.emp.map(e => `<option value="${e.id}">${esc(e.nama)}</option>`).join('');
     $('save-info').textContent = savedInfo(d.savedAt);
   } catch(err){ /* data tersimpan rusak: abaikan dan mulai dari kondisi awal */ }

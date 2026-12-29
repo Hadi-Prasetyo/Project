@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!assets
+!assets/**
+!src
+!src/**
+!server.js
+!db.js
+!schema.sql
+!migrate.js
+!package*.json

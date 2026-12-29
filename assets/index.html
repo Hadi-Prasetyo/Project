@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Sunday Ticketing</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="row">
+        <b class="logo"
+          ><svg viewBox="0 0 36 32" width="34" aria-hidden="true">
+            <path d="M2 14L34 10 26 22H9ZM8 11L12 4H21L27 9Z" fill="#ffac57" />
+            <path
+              d="M4 26Q9 23 16 26T30 26"
+              fill="none"
+              stroke="#67dfcd"
+              stroke-width="3"
+            /></svg
+          >Sunday Ticketing</b
+        ><span id="exit"></span>
+      </div>
+      <div id="hero">
+        <h1 id="title">Tiket speedboat</h1>
+        <div id="subtitle">Dari dan menuju Tarakan</div>
+        <svg viewBox="0 0 420 122" aria-hidden="true" class="bay">
+          <circle fill="#ffbd76" cx="330" cy="60" r="45" />
+          <path
+            fill="#32627a"
+            d="M0 59L40 41 93 60 144 48 238 69 283 55 335 63 403 37 420 40V122H0Z"
+          />
+          <path fill="#14888b" d="M0 69H420V122H0Z" />
+          <path
+            d="M0 88L152 93 0 101M0 105L171 97 71 111M283 78H387L319 83Z"
+            fill="#9cecdc"
+          />
+          <path
+            fill="#fdf8e9"
+            d="M83 73L296 55 263 85 128 94 95 88ZM125 65L148 37 213 35 247 56Z"
+          />
+          <path
+            fill="#143b53"
+            d="M143 61L156 43 174 42 170 59ZM179 58L183 42 209 41 227 54Z"
+          />
+          <path d="M83 73L68 74 72 94 96 90Z" fill="#0b2d43" />
+          <path fill="#f17736" d="M105 81L283 67 273 76 113 88Z" />
+          <path
+            fill="#095a71"
+            d="M0 116Q44 119 110 103T235 104 420 89V122H0Z"
+          />
+        </svg>
+      </div>
+    </header>
+    <main>
+      <div id="mode"></div>
+      <div id="view"></div>
+    </main>
+    <div id="sheet"></div>
+    <div id="notice" role="status"></div>
+    <script src="core.js"></script>
+    <script src="qr.js"></script>
+    <script src="scan.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -230,6 +230,7 @@ table.t{width:100%;border-collapse:separate;border-spacing:0}
     </div>
     <div id="l-emp-wrap" hidden><label>Akun karyawan Anda<select id="l-emp"></select></label></div>
     <div id="l-kode-wrap" hidden><label>Kode login (dari HRD atau Owner)<input id="l-kode" inputmode="numeric" autocomplete="off" placeholder="6 digit"></label></div>
+    <div id="l-akun-wrap" hidden><label>ID akun<input id="l-id" autocomplete="username" placeholder="mis. owner"></label><label>Kata sandi<input id="l-pass" type="password" autocomplete="current-password"></label><label id="l-pass2-wrap" hidden>Ulangi kata sandi baru<input id="l-pass2" type="password" autocomplete="new-password"></label><p class="hint" id="l-setup" hidden>Pertama kali dibuka: buat ID dan kata sandi Owner. Catat kata sandi ini, karena tidak bisa dipulihkan dari aplikasi.</p></div>
     <button class="btn block" id="l-go" disabled style="margin-top:14px">Pilih peran dulu</button>
   </div>
 </div>
@@ -353,6 +354,17 @@ table.t{width:100%;border-collapse:separate;border-spacing:0}
     </section>
 
     <section class="page" id="divisi">
+      <div class="card" data-perm="akun.edit">
+        <div class="card-head"><h2>Akun login HRD & Purchasing</h2></div>
+        <div class="form">
+          <label>Peran<select id="ak-role"><option value="hrd">HRD</option><option value="purchasing">Purchasing</option></select></label>
+          <label>ID akun<input id="ak-id" placeholder="mis. hrd01"></label>
+          <label>Kata sandi<input id="ak-pass" type="password" autocomplete="new-password"></label>
+          <button class="btn" id="ak-add">Simpan akun</button>
+        </div>
+        <div class="tbl-wrap" style="margin-top:14px"><table class="t"><thead><tr><th>Peran</th><th>ID</th><th></th></tr></thead><tbody id="ak-list"></tbody></table></div>
+        <p class="hint">HRD dan Purchasing hanya bisa masuk dengan ID dan kata sandi yang dibuat di sini. Akun Owner dibuat saat pertama kali aplikasi dibuka. Klik Simpan di atas agar akun tersimpan di browser.</p>
+      </div>
       <div class="card" data-perm="karyawan.edit">
         <div class="card-head"><h2>Tambah karyawan baru</h2></div>
         <div class="form">
@@ -498,7 +510,7 @@ const DEFAULT_MASUK = '08:00';
 
 const ROLES = {
   owner:{label:'Admin Super (Owner)', tabs:['home','absen','foto','jadwal','divisi','slip','kpi','izin','inv'],
-    perms:['absen.edit','shift.edit','jadwal.edit','divisi.edit','bonus.edit','kpi.edit','izin.add','izin.approve','inv.add','inv.approve','inv.pay','del.absen','del.shift','del.jadwal','del.divisi','del.izin','del.inv','karyawan.edit','del.kasbon','save']},
+    perms:['absen.edit','shift.edit','jadwal.edit','divisi.edit','bonus.edit','kpi.edit','izin.add','izin.approve','inv.add','inv.approve','inv.pay','del.absen','del.shift','del.jadwal','del.divisi','del.izin','del.inv','karyawan.edit','del.kasbon','akun.edit','save']},
   hrd:{label:'HRD', tabs:['home','absen','foto','jadwal','divisi','slip','kpi','izin'],
     perms:['absen.edit','shift.edit','jadwal.edit','divisi.edit','bonus.edit','kpi.edit','izin.add','izin.approve','del.absen','del.shift','del.jadwal','del.divisi','del.izin','karyawan.edit','absen.self','del.kasbon','save']},
   purchasing:{label:'Purchasing', tabs:['home','absen','inv'], perms:['inv.add','inv.pay','del.inv','absen.self','save']},
@@ -564,6 +576,7 @@ let nid = 100;
 /* Kosongkan semua data contoh. Shift default (Pagi, Siang, Libur) tetap tersedia. */
 ['emp','divisi','jadwal','absen','bonus','izin','inv'].forEach(k => S[k] = []);
 S.kasbon = [];
+S.akun = [];
 
 /* ---------- Utilitas data ---------- */
 const empName = id => (S.emp.find(e => e.id == id) || {}).nama || '-';
@@ -899,6 +912,28 @@ function renderFoto(){
       }).join('')}</div>
     </div>`).join('') || '<div class="card empty">Belum ada foto absen yang cocok dengan filter.</div>';
 }
+function renderAkun(){
+  $('ak-list').innerHTML = S.akun.filter(a => a.role !== 'owner').map(a =>
+    `<tr><td>${a.role === 'hrd' ? 'HRD' : 'Purchasing'}</td><td class="name">${esc(a.login)}</td>
+     <td class="num"><button class="sm bad-btn" data-akdel="${a.id}">Hapus</button></td></tr>`).join('')
+    || '<tr><td colspan="3" class="empty">Belum ada akun HRD atau Purchasing.</td></tr>';
+}
+$('ak-add').onclick = () => {
+  if(!can('akun.edit')) return;
+  if(!need(['ak-id','ID akun'], ['ak-pass','kata sandi'])) return;
+  const login = $('ak-id').value.trim(), role = $('ak-role').value;
+  if(S.akun.some(a => a.login === login)){ $('ak-id').classList.add('err'); toast('ID tersebut sudah dipakai.', 'bad'); return; }
+  S.akun.push({id: ++nid, role, login, pass: $('ak-pass').value});
+  $('ak-id').value = ''; $('ak-pass').value = '';
+  renderAkun();
+  toast('Akun ditambahkan. Klik Simpan agar tersimpan di browser.');
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-akdel]'); if(!b || !can('akun.edit')) return;
+  S.akun = S.akun.filter(a => a.id !== Number(b.dataset.akdel));
+  renderAkun();
+  toast('Akun dihapus.');
+});
 function renderNav(){
   const bi = $('b-izin'), bv = $('b-inv');
   const n = cntIzin();
@@ -923,7 +958,7 @@ function renderAll(){
   fillEmp(); fillDivOpts(); $('l-emp').innerHTML = S.emp.map(e => `<option value="${e.id}">${esc(e.nama)}</option>`).join('');
   renderHome(); renderShift(); fillShiftSelect(); fillDivSelect(); fillGroupEmp(); renderGroups();
   renderAbsen(); renderCamStatus(); renderJadwal(); renderDivisi(); renderSlip(); renderKasbon(); renderKpi();
-  renderIzin(); renderInv(); renderFoto(); renderNav(); applyFilters();
+  renderIzin(); renderInv(); renderFoto(); renderAkun(); renderNav(); applyFilters();
 }
 
 /* ---------- Navigasi & peran ---------- */
@@ -965,8 +1000,12 @@ $('l-emp').innerHTML = S.emp.map(e => `<option value="${e.id}">${esc(e.nama)}</o
 document.querySelectorAll('.role').forEach(b => b.onclick = () => {
   pendingRole = b.dataset.role;
   document.querySelectorAll('.role').forEach(x => x.classList.toggle('sel', x === b));
-  $('l-emp-wrap').hidden = pendingRole === 'owner';
-  $('l-kode-wrap').hidden = pendingRole === 'owner';
+  const setup = pendingRole === 'owner' && !S.akun.some(a => a.role === 'owner');
+  $('l-emp-wrap').hidden = !['karyawan', 'purchasing'].includes(pendingRole);
+  $('l-kode-wrap').hidden = pendingRole !== 'karyawan';
+  $('l-akun-wrap').hidden = pendingRole === 'karyawan';
+  $('l-setup').hidden = !setup;
+  $('l-pass2-wrap').hidden = !setup;
   $('l-go').disabled = false;
   $('l-go').textContent = 'Masuk sebagai ' + ROLES[pendingRole].label;
 });
@@ -978,11 +1017,28 @@ $('l-go').onclick = () => {
     ROLE = null;
     return;
   }
-  if(ROLE !== 'owner' && S.emp.length){
+  if(ROLE === 'karyawan' && S.emp.length){
     const emp = S.emp.find(e => e.id == Number($('l-emp').value));
     if(!emp || $('l-kode').value.trim() !== emp.kode){
       $('l-kode').classList.add('err');
       toast('Kode login tidak cocok. Minta kode ke HRD atau Owner.', 'bad');
+      ROLE = null;
+      return;
+    }
+  }
+  if(ROLE !== 'karyawan'){
+    const login = $('l-id').value.trim(), pass = $('l-pass').value;
+    if(ROLE === 'owner' && !S.akun.some(a => a.role === 'owner')){
+      if(!login || !pass || pass !== $('l-pass2').value){
+        toast('Isi ID dan kata sandi Owner, lalu ulangi kata sandi dengan sama.', 'bad');
+        ROLE = null;
+        return;
+      }
+      S.akun.push({id: ++nid, role: 'owner', login, pass});
+      saveAll();
+    } else if(!S.akun.some(a => a.role === ROLE && a.login === login && a.pass === pass)){
+      $('l-pass').classList.add('err');
+      toast('ID atau kata sandi tidak cocok.', 'bad');
       ROLE = null;
       return;
     }
@@ -997,6 +1053,8 @@ $('logout').onclick = () => {
   $('l-emp-wrap').hidden = true;
   $('l-kode-wrap').hidden = true;
   $('l-kode').value = '';
+  $('l-akun-wrap').hidden = true;
+  $('l-id').value = ''; $('l-pass').value = ''; $('l-pass2').value = '';
   $('app').hidden = true; $('login').hidden = false;
 };
 

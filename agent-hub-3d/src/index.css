@@ -1,0 +1,145 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --focus-ring: #0369a1;
+  --surface-solid: #ffffff;
+  --surface-subtle: #f8fafc;
+  --surface-border: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-muted: #475569;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --focus-ring: #38bdf8;
+  --surface-solid: #0f172a;
+  --surface-subtle: #1e293b;
+  --surface-border: #334155;
+  --text-primary: #f8fafc;
+  --text-muted: #cbd5e1;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  margin: 0;
+  overflow: hidden;
+  background-color: #eef2f6;
+  color: var(--text-primary);
+}
+
+:root.dark body {
+  background-color: #0b1120;
+}
+
+h1, h2, h3, .font-display {
+  font-family: 'Space Grotesk', 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+button:not(:disabled),
+a[href],
+select:not(:disabled),
+summary,
+label[for],
+[role="tab"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex="0"]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+#canvas-container {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: block;
+}
+
+.solid-surface {
+  background-color: var(--surface-solid);
+  border: 1px solid var(--surface-border);
+  color: var(--text-primary);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+:root.dark .solid-surface {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+}
+
+/* Glassmorphism capped at two focused overlays: bottom dock and reseller modal (R-10). */
+.glass-overlay {
+  background: rgba(255, 255, 255, 0.90);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  color: var(--text-primary);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+}
+
+:root.dark .glass-overlay {
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.hud-btn {
+  min-height: 44px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.hud-btn:active {
+  transform: scale(0.97);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+dialog.reseller-dialog {
+  padding: 0;
+  border: none;
+  background: transparent;
+  max-width: min(30rem, calc(100vw - 2rem));
+  width: 100%;
+  overflow: visible;
+}
+
+dialog.reseller-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.reseller-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.56);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,236 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { GoogleGenAI } from '@google/genai';
+import { DEFAULT_HUB_CONFIG, getAgentMap } from '../src/config/hubConfig.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DIST_DIR = path.resolve(__dirname, '../dist');
+const PORT = Number(process.env.PORT || 3001);
+const HOST = process.env.HOST || '127.0.0.1';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-helium';
+
+const AGENT_MAP = getAgentMap(DEFAULT_HUB_CONFIG.agents);
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2'
+};
+
+const RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    allowed: {
+      type: 'boolean',
+      description: 'true jika brief sesuai domain agen; false jika melanggar guardrail.'
+    },
+    suggestedAgentId: {
+      type: 'string',
+      description: 'ID agen yang paling tepat jika allowed=false (lead, tech, creative, atau admin).'
+    },
+    title: {
+      type: 'string',
+      description: 'Judul singkat rencana kerja dalam bahasa Indonesia tanpa em dash.'
+    },
+    summary: {
+      type: 'string',
+      description: 'Ringkasan 1-2 kalimat konkret dan spesifik dalam bahasa Indonesia tanpa buzzword atau em dash.'
+    },
+    steps: {
+      type: 'array',
+      items: { type: 'string' },
+      description: '3 sampai 4 langkah eksekusi konkret sesuai skill agen dan aturan Antislop.'
+    },
+    deliverables: {
+      type: 'array',
+      items: { type: 'string' },
+      description: '2 sampai 3 output nyata yang akan diserahkan.'
+    }
+  },
+  required: ['allowed', 'title', 'summary', 'steps', 'deliverables']
+};
+
+// Enforce Antislop R-02 on model output in case the LLM emits an em dash.
+function stripEmDashes(value) {
+  if (typeof value === 'string') return value.replace(/\s*—\s*/g, ', ').trim();
+  if (Array.isArray(value)) return value.map(stripEmDashes);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) out[k] = stripEmDashes(v);
+    return out;
+  }
+  return value;
+}
+
+function sendJson(res, statusCode, payload) {
+  const body = JSON.stringify(payload);
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store'
+  });
+  res.end(body);
+}
+
+function readJsonBody(req, maxBytes = 32768) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error('PAYLOAD_TOO_LARGE'));
+        req.destroy();
+        return;
+      }
+      raw += chunk.toString('utf-8');
+    });
+    req.on('end', () => {
+      try {
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        reject(new Error('INVALID_JSON'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+async function handleAgentRun(req, res) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return sendJson(res, 503, { error: 'GEMINI_API_KEY belum tersedia di server.' });
+  }
+
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch (err) {
+    const code = err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400;
+    return sendJson(res, code, { error: 'Format payload JSON tidak valid.' });
+  }
+
+  const agentId = String(body.agentId || '').trim();
+  const brief = String(body.brief || '').trim();
+  const tier = body.tier === 'custom' ? 'custom' : 'template';
+  const brandName = String(body.brandName || DEFAULT_HUB_CONFIG.brandName).slice(0, 80);
+  const agencyName = String(body.agencyName || DEFAULT_HUB_CONFIG.agencyName).slice(0, 80);
+
+  const agent = AGENT_MAP[agentId];
+  if (!agent) {
+    return sendJson(res, 400, { error: 'ID agen tidak dikenal.' });
+  }
+  if (!brief || brief.length > 2000) {
+    return sendJson(res, 400, { error: 'Brief harus diisi (maksimal 2000 karakter).' });
+  }
+
+  const skillsContext = agent.skillsPack
+    .map((s) => `- ${s.title} (${s.id}): ${s.focus} Output: ${s.deliverable}`)
+    .join('\n');
+  const antislopContext = agent.antislopRules.map((r) => `- ${r}`).join('\n');
+
+  const systemInstruction = [
+    agent.systemPrompt,
+    '',
+    `Identitas Agensi: ${agencyName} (Brand: ${brandName}).`,
+    `Batasan Guardrail Ketat: ${agent.guardrails}`,
+    'Skill Tertanam:',
+    skillsContext,
+    'Aturan Antislop Wajib:',
+    antislopContext,
+    '- Jawab hanya dalam bahasa Indonesia yang ringkas, spesifik, dan lugas.',
+    '- Dilarang keras memakai karakter em dash, emoji dekoratif, buzzword kosong, atau angka statistik fiktif.'
+  ].join('\n');
+
+  const userPrompt = [
+    `Paket dipilih: ${tier === 'template' ? 'Template / Katalog' : 'Custom / Penuh'} (${agent.pricing.deliveryEstimate}).`,
+    `Brief klien: ${brief}`,
+    'Evaluasi apakah brief sesuai domain agen ini. Jika sesuai, susun rencana eksekusi konkret berdasarkan skill tertanam.'
+  ].join('\n');
+
+  try {
+    const ai = new GoogleGenAI({ apiKey });
+    const interaction = await ai.interactions.create({
+      model: GEMINI_MODEL,
+      system_instruction: systemInstruction,
+      input: userPrompt,
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: RESPONSE_SCHEMA
+      }
+    });
+
+    const rawText = interaction.output_text || '';
+    const parsed = stripEmDashes(JSON.parse(rawText));
+
+    return sendJson(res, 200, {
+      agentId: agent.id,
+      model: GEMINI_MODEL,
+      allowed: parsed.allowed !== false,
+      suggestedAgentId: parsed.suggestedAgentId || 'lead',
+      title: parsed.title || `Rencana Eksekusi (${agent.shortName})`,
+      summary: parsed.summary || '',
+      steps: Array.isArray(parsed.steps) ? parsed.steps.slice(0, 4) : [],
+      deliverables: Array.isArray(parsed.deliverables) ? parsed.deliverables.slice(0, 4) : []
+    });
+  } catch (err) {
+    console.error('Gemini API error:', err?.message || err);
+    return sendJson(res, 502, {
+      error: 'Gagal memperoleh respons dari Gemini API.'
+    });
+  }
+}
+
+function serveStaticDist(req, res) {
+  if (!fs.existsSync(DIST_DIR)) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Frontend belum di-build. Jalankan npm run build terlebih dahulu.');
+    return;
+  }
+
+  const urlPath = (req.url || '/').split('?')[0];
+  const safePath = path.normalize(urlPath === '/' ? '/index.html' : urlPath).replace(/^(\.\.(\/|\\|$))+/, '');
+  let filePath = path.join(DIST_DIR, safePath);
+
+  if (!filePath.startsWith(DIST_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    filePath = path.join(DIST_DIR, 'index.html');
+  }
+
+  const ext = path.extname(filePath).toLowerCase();
+  res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+  fs.createReadStream(filePath).pipe(res);
+}
+
+const server = http.createServer((req, res) => {
+  const urlPath = (req.url || '/').split('?')[0];
+
+  if (req.method === 'GET' && urlPath === '/api/health') {
+    return sendJson(res, 200, {
+      ok: true,
+      hasApiKey: Boolean(process.env.GEMINI_API_KEY),
+      model: GEMINI_MODEL
+    });
+  }
+
+  if (req.method === 'POST' && urlPath === '/api/agent-run') {
+    return handleAgentRun(req, res);
+  }
+
+  if (req.method === 'GET' || req.method === 'HEAD') {
+    return serveStaticDist(req, res);
+  }
+
+  return sendJson(res, 405, { error: 'Method tidak didukung.' });
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`AGENT HUB 3D server berjalan di http://${HOST}:${PORT} (model: ${GEMINI_MODEL})`);
+});

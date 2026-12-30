@@ -265,12 +265,41 @@ function serveStaticDist(req, res) {
   let filePath = path.join(DIST_DIR, safePath);
 
   if (!filePath.startsWith(DIST_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    if (urlPath === '/favicon.ico') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
     filePath = path.join(DIST_DIR, 'index.html');
   }
 
+  if (!fs.existsSync(filePath)) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Aset frontend tidak ditemukan.');
+    return;
+  }
+
   const ext = path.extname(filePath).toLowerCase();
-  res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
-  fs.createReadStream(filePath).pipe(res);
+  const isHashedAsset = filePath.startsWith(path.join(DIST_DIR, 'assets'));
+  res.writeHead(200, {
+    'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+    'Cache-Control': isHashedAsset ? 'public, max-age=31536000, immutable' : 'no-cache'
+  });
+
+  if (req.method === 'HEAD') {
+    res.end();
+    return;
+  }
+
+  const stream = fs.createReadStream(filePath);
+  stream.on('error', (err) => {
+    console.error('Static read error:', err?.message || err);
+    if (!res.headersSent) {
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+    }
+    res.end('Gagal membaca file statis.');
+  });
+  stream.pipe(res);
 }
 
 const server = http.createServer(async (req, res) => {

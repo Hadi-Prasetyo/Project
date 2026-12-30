@@ -115,13 +115,15 @@ export function buildLocalSkillPlan(profile, briefText, tier) {
   };
 }
 
-export async function executeAgentViaGemini({ agentId, brief, tier, config }) {
+export async function executeAgentViaGemini({ agentId, brief, tier, config, sessionApiKey }) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 30000);
   try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (sessionApiKey) headers['X-Gemini-Api-Key'] = sessionApiKey;
     const response = await fetch('/api/agent-run', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         agentId,
         brief,
@@ -147,9 +149,11 @@ export async function executeAgentViaGemini({ agentId, brief, tier, config }) {
   }
 }
 
-export async function checkGeminiBackendHealth() {
+export async function checkGeminiBackendHealth(sessionApiKey = '') {
   try {
-    const res = await fetch('/api/health');
+    const headers = {};
+    if (sessionApiKey) headers['X-Gemini-Api-Key'] = sessionApiKey;
+    const res = await fetch('/api/health', { headers });
     if (!res.ok) return { online: false, hasApiKey: false, apiReady: false, reason: '', model: null };
     const data = await res.json();
     return {

@@ -32,8 +32,8 @@ function loadLocalEnv() {
 
 loadLocalEnv();
 
-const PORT = Number(process.env.PORT || 3001);
-const HOST = process.env.HOST || '127.0.0.1';
+const PORT = Number(process.env.PORT || 8080);
+const HOST = process.env.HOST || '0.0.0.0';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-helium';
 const AGENT_MAP = getAgentMap(DEFAULT_HUB_CONFIG.agents);
 
@@ -93,32 +93,43 @@ function stripEmDashes(value) {
   return value;
 }
 
-// Cache API key validation so /api/health never falsely advertises Gemini Live when auth fails.
+// Cache server API key validation so /api/health never falsely advertises Gemini Live when auth fails.
 let cachedProbe = { checkedAt: 0, apiReady: false, reason: 'Belum diverifikasi' };
 
-async function probeGeminiReadiness() {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
-    return { hasApiKey: false, apiReady: false, reason: 'GEMINI_API_KEY belum diisi.' };
+function resolveRequestApiKey(req) {
+  const headerKey = String(req.headers['x-gemini-api-key'] || '').trim();
+  if (headerKey) return { apiKey: headerKey, source: 'session' };
+  const envKey = String(process.env.GEMINI_API_KEY || '').trim();
+  if (envKey && envKey !== 'your_gemini_api_key_here') return { apiKey: envKey, source: 'server' };
+  return { apiKey: '', source: 'none' };
+}
+
+async function probeGeminiReadiness(req) {
+  const { apiKey, source } = resolveRequestApiKey(req);
+  if (!apiKey) {
+    return { hasApiKey: false, apiReady: false, source: 'none', reason: 'Masukkan Gemini API Key di Mode Reseller atau konfigurasi server.' };
   }
 
   const now = Date.now();
-  if (now - cachedProbe.checkedAt < 60000) {
-    return { hasApiKey: true, apiReady: cachedProbe.apiReady, reason: cachedProbe.reason };
+  if (source === 'server' && now - cachedProbe.checkedAt < 60000) {
+    return { hasApiKey: true, apiReady: cachedProbe.apiReady, source, reason: cachedProbe.reason };
   }
 
   try {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=${encodeURIComponent(apiKey)}`);
-    if (res.ok) {
-      cachedProbe = { checkedAt: now, apiReady: true, reason: 'Siap' };
-    } else {
-      cachedProbe = { checkedAt: now, apiReady: false, reason: 'GEMINI_API_KEY tidak valid atau ditolak server.' };
+    const ok = res.ok;
+    const reason = ok ? 'Siap' : 'GEMINI_API_KEY tidak valid atau ditolak server.';
+    if (source === 'server') {
+      cachedProbe = { checkedAt: now, apiReady: ok, reason };
     }
+    return { hasApiKey: true, apiReady: ok, source, reason };
   } catch {
-    cachedProbe = { checkedAt: now, apiReady: false, reason: 'Endpoint Gemini API tidak terjangkau.' };
+    const reason = 'Endpoint Gemini API tidak terjangkau.';
+    if (source === 'server') {
+      cachedProbe = { checkedAt: now, apiReady: false, reason };
+    }
+    return { hasApiKey: true, apiReady: false, source, reason };
   }
-
-  return { hasApiKey: true, apiReady: cachedProbe.apiReady, reason: cachedProbe.reason };
 }
 
 function sendJson(res, statusCode, payload) {
@@ -155,9 +166,9 @@ function readJsonBody(req, maxBytes = 32768) {
 }
 
 async function handleAgentRun(req, res) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
-    return sendJson(res, 503, { error: 'GEMINI_API_KEY belum tersedia di server.' });
+  const { apiKey } = resolveRequestApiKey(req);
+  if (!apiKey) {
+    return sendJson(res, 503, { error: 'GEMINI_API_KEY belum tersedia di server maupun sesi.' });
   }
 
   let body;
@@ -266,11 +277,12 @@ const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
   if (req.method === 'GET' && urlPath === '/api/health') {
-    const probe = await probeGeminiReadiness();
+    const probe = await probeGeminiReadiness(req);
     return sendJson(res, 200, {
       ok: true,
       hasApiKey: probe.hasApiKey,
       apiReady: probe.apiReady,
+      source: probe.source,
       reason: probe.reason,
       model: GEMINI_MODEL
     });

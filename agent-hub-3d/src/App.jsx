@@ -37,6 +37,13 @@ export default function App() {
   const [taskResult, setTaskResult] = useState(null);
   const [lastValidOrder, setLastValidOrder] = useState(null);
   const [sessionMetrics, setSessionMetrics] = useState({ tested: 0, passed: 0, blocked: 0 });
+  const [sessionApiKey, setSessionApiKey] = useState(() => {
+    try {
+      return window.sessionStorage.getItem('agent_hub_gemini_key') || '';
+    } catch {
+      return '';
+    }
+  });
   const [geminiStatus, setGeminiStatus] = useState({
     online: false,
     hasApiKey: false,
@@ -53,8 +60,19 @@ export default function App() {
   const activeAgent = agentMap[activeAgentId] || config.agents[0];
 
   useEffect(() => {
-    checkGeminiBackendHealth().then(setGeminiStatus);
+    checkGeminiBackendHealth(sessionApiKey).then(setGeminiStatus);
   }, []);
+
+  async function handleVerifyApiKey(nextKey) {
+    setSessionApiKey(nextKey);
+    try {
+      if (nextKey) window.sessionStorage.setItem('agent_hub_gemini_key', nextKey);
+      else window.sessionStorage.removeItem('agent_hub_gemini_key');
+    } catch {}
+    const status = await checkGeminiBackendHealth(nextKey);
+    setGeminiStatus(status);
+    return status;
+  }
 
   useEffect(() => {
     const container = canvasRef.current;
@@ -216,7 +234,8 @@ export default function App() {
         agentId: chosen.id,
         brief: text,
         tier: selectedTier,
-        config
+        config,
+        sessionApiKey
       });
 
       if (apiRes.ok && apiRes.data) {
@@ -381,8 +400,11 @@ export default function App() {
       <ResellerModal
         isOpen={isResellerOpen}
         config={config}
+        sessionApiKey={sessionApiKey}
+        geminiStatus={geminiStatus}
         onClose={() => setIsResellerOpen(false)}
         onApplyConfig={handleApplyResellerConfig}
+        onVerifyApiKey={handleVerifyApiKey}
       />
 
       <BottomControls

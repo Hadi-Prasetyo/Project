@@ -1,11 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { copyText } from '../utils/clipboard.js';
 
-export function ResellerModal({ isOpen, config, onClose, onApplyConfig }) {
+export function ResellerModal({
+  isOpen,
+  config,
+  sessionApiKey,
+  geminiStatus,
+  onClose,
+  onApplyConfig,
+  onVerifyApiKey
+}) {
   const dialogRef = useRef(null);
   const [brandName, setBrandName] = useState(config.brandName);
   const [agencyName, setAgencyName] = useState(config.agencyName);
   const [whatsappNumber, setWhatsappNumber] = useState(config.whatsappNumber);
+  const [apiKeyInput, setApiKeyInput] = useState(sessionApiKey || '');
+  const [verifyingKey, setVerifyingKey] = useState(false);
   const [feedback, setFeedback] = useState('');
 
   useEffect(() => {
@@ -15,12 +25,13 @@ export function ResellerModal({ isOpen, config, onClose, onApplyConfig }) {
       setBrandName(config.brandName);
       setAgencyName(config.agencyName);
       setWhatsappNumber(config.whatsappNumber);
+      setApiKeyInput(sessionApiKey || '');
       setFeedback('');
       if (!dialog.open) dialog.showModal();
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [isOpen, config.brandName, config.agencyName, config.whatsappNumber]);
+  }, [isOpen, config.brandName, config.agencyName, config.whatsappNumber, sessionApiKey]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -54,12 +65,28 @@ export function ResellerModal({ isOpen, config, onClose, onApplyConfig }) {
     };
   }, [onClose]);
 
-  function handleApply() {
+  async function handleApply() {
     onApplyConfig({
       brandName: brandName.trim() || 'AGENT HUB',
       agencyName: agencyName.trim() || 'Clary Project Team',
       whatsappNumber: whatsappNumber.replace(/[^0-9]/g, '') || '6281234567890'
     });
+
+    const trimmedKey = apiKeyInput.trim();
+    if (trimmedKey !== (sessionApiKey || '')) {
+      setVerifyingKey(true);
+      const status = await onVerifyApiKey(trimmedKey);
+      setVerifyingKey(false);
+      if (trimmedKey && status.apiReady) {
+        setFeedback(`Perubahan diterapkan. Gemini Live (${status.model}) aktif untuk sesi ini.`);
+      } else if (trimmedKey) {
+        setFeedback(`Brand diperbarui, tetapi kunci Gemini ditolak (${status.reason || 'cek ulang API key'}).`);
+      } else {
+        setFeedback('Perubahan brand & WA diterapkan. Kunci sesi dihapus.');
+      }
+      return;
+    }
+
     setFeedback('Perubahan brand, dinding neon 3D, dan nomor WA diterapkan ke pratinjau.');
   }
 
@@ -89,10 +116,10 @@ export function ResellerModal({ isOpen, config, onClose, onApplyConfig }) {
         <div className="flex items-start justify-between gap-2 mb-4">
           <div>
             <h2 id="reseller-modal-title" className="text-base font-bold">
-              Pengaturan Brand &amp; WA (Mode Reseller)
+              Pengaturan Brand, WA &amp; Gemini API
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-              Ubah nama brand, tim agensi, dan nomor WhatsApp tujuan secara langsung.
+              Ubah brand, nomor WhatsApp tujuan, dan aktifkan Gemini API langsung dari sesi ini.
             </p>
           </div>
           <button
@@ -147,15 +174,35 @@ export function ResellerModal({ isOpen, config, onClose, onApplyConfig }) {
               className="w-full min-h-[44px] rounded-xl px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-slate-100"
             />
           </div>
+          <div className="pt-2 border-t border-slate-200 dark:border-slate-700">
+            <div className="flex items-center justify-between mb-1">
+              <label htmlFor="reseller-gemini-input" className="font-bold text-slate-700 dark:text-slate-200">
+                Gemini API Key (Opsional, Sesi Browser)
+              </label>
+              <span className={geminiStatus.apiReady ? 'text-emerald-700 dark:text-emerald-400 font-bold' : 'text-slate-600 dark:text-slate-300'}>
+                {geminiStatus.apiReady ? `Aktif (${geminiStatus.model})` : 'Mode Lokal'}
+              </span>
+            </div>
+            <input
+              id="reseller-gemini-input"
+              type="password"
+              autoComplete="off"
+              placeholder="AIza... (disimpan di sessionStorage, tidak ikut JSON)"
+              value={apiKeyInput}
+              onChange={(e) => setApiKeyInput(e.target.value)}
+              className="w-full min-h-[44px] rounded-xl px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-slate-100"
+            />
+          </div>
 
           <div className="flex flex-col sm:flex-row gap-2 pt-2">
             <button
               id="reseller-apply-btn"
               type="button"
+              disabled={verifyingKey}
               onClick={handleApply}
               className="flex-1 hud-btn px-4 rounded-xl font-bold bg-sky-700 hover:bg-sky-800 dark:bg-sky-400 dark:hover:bg-sky-300 text-white dark:text-slate-950"
             >
-              Terapkan ke Pratinjau
+              {verifyingKey ? 'Memverifikasi Gemini API...' : 'Terapkan ke Pratinjau'}
             </button>
             <button
               id="reseller-copy-json-btn"

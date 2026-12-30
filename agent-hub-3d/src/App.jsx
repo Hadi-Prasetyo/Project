@@ -37,7 +37,13 @@ export default function App() {
   const [taskResult, setTaskResult] = useState(null);
   const [lastValidOrder, setLastValidOrder] = useState(null);
   const [sessionMetrics, setSessionMetrics] = useState({ tested: 0, passed: 0, blocked: 0 });
-  const [geminiStatus, setGeminiStatus] = useState({ online: false, hasApiKey: false, model: null });
+  const [geminiStatus, setGeminiStatus] = useState({
+    online: false,
+    hasApiKey: false,
+    apiReady: false,
+    reason: '',
+    model: null
+  });
 
   const canvasRef = useRef(null);
   const sceneCtrlRef = useRef(null);
@@ -205,7 +211,7 @@ export default function App() {
     let modelUsed = null;
     let fallbackNote = '';
 
-    if (geminiStatus.online && geminiStatus.hasApiKey) {
+    if (geminiStatus.apiReady) {
       const apiRes = await executeAgentViaGemini({
         agentId: chosen.id,
         brief: text,

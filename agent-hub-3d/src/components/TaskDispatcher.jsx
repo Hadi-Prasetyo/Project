@@ -97,7 +97,7 @@ export function TaskDispatcher({
               Task Dispatcher
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-              Validasi brief, jalankan agen via {geminiStatus.hasApiKey ? 'Gemini API' : 'Skill Runner'}, lalu kirim WA.
+              Validasi brief, jalankan agen via {geminiStatus.apiReady ? 'Gemini API' : 'Skill Runner'}, lalu kirim WA.
             </p>
           </div>
           <button
@@ -310,7 +310,7 @@ export function TaskDispatcher({
                 className="rounded-xl p-3 text-xs border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950 text-sky-900 dark:text-sky-100"
               >
                 Agen sedang memeriksa guardrail dan menyusun hasil kerja melalui{' '}
-                {geminiStatus.hasApiKey ? `Gemini API (${geminiStatus.model})` : 'Skill Runner'}...
+                {geminiStatus.apiReady ? `Gemini API (${geminiStatus.model})` : 'Skill Runner'}...
               </div>
             )}
 

@@ -6,11 +6,35 @@ import { GoogleGenAI } from '@google/genai';
 import { DEFAULT_HUB_CONFIG, getAgentMap } from '../src/config/hubConfig.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DIST_DIR = path.resolve(__dirname, '../dist');
+const ROOT_DIR = path.resolve(__dirname, '..');
+const DIST_DIR = path.resolve(ROOT_DIR, 'dist');
+
+// Load local .env file without overriding existing process.env variables.
+function loadLocalEnv() {
+  const envPath = path.join(ROOT_DIR, '.env');
+  if (!fs.existsSync(envPath)) return;
+  const lines = fs.readFileSync(envPath, 'utf-8').split(/\r?\n/);
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eq = line.indexOf('=');
+    if (eq === -1) continue;
+    const key = line.slice(0, eq).trim();
+    let val = line.slice(eq + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    if (key && !(key in process.env)) {
+      process.env[key] = val;
+    }
+  }
+}
+
+loadLocalEnv();
+
 const PORT = Number(process.env.PORT || 3001);
 const HOST = process.env.HOST || '127.0.0.1';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-helium';
-
 const AGENT_MAP = getAgentMap(DEFAULT_HUB_CONFIG.agents);
 
 const MIME_TYPES = {
@@ -69,6 +93,34 @@ function stripEmDashes(value) {
   return value;
 }
 
+// Cache API key validation so /api/health never falsely advertises Gemini Live when auth fails.
+let cachedProbe = { checkedAt: 0, apiReady: false, reason: 'Belum diverifikasi' };
+
+async function probeGeminiReadiness() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+    return { hasApiKey: false, apiReady: false, reason: 'GEMINI_API_KEY belum diisi.' };
+  }
+
+  const now = Date.now();
+  if (now - cachedProbe.checkedAt < 60000) {
+    return { hasApiKey: true, apiReady: cachedProbe.apiReady, reason: cachedProbe.reason };
+  }
+
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=${encodeURIComponent(apiKey)}`);
+    if (res.ok) {
+      cachedProbe = { checkedAt: now, apiReady: true, reason: 'Siap' };
+    } else {
+      cachedProbe = { checkedAt: now, apiReady: false, reason: 'GEMINI_API_KEY tidak valid atau ditolak server.' };
+    }
+  } catch {
+    cachedProbe = { checkedAt: now, apiReady: false, reason: 'Endpoint Gemini API tidak terjangkau.' };
+  }
+
+  return { hasApiKey: true, apiReady: cachedProbe.apiReady, reason: cachedProbe.reason };
+}
+
 function sendJson(res, statusCode, payload) {
   const body = JSON.stringify(payload);
   res.writeHead(statusCode, {
@@ -104,7 +156,7 @@ function readJsonBody(req, maxBytes = 32768) {
 
 async function handleAgentRun(req, res) {
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
+  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
     return sendJson(res, 503, { error: 'GEMINI_API_KEY belum tersedia di server.' });
   }
 
@@ -183,6 +235,7 @@ async function handleAgentRun(req, res) {
     });
   } catch (err) {
     console.error('Gemini API error:', err?.message || err);
+    cachedProbe = { checkedAt: Date.now(), apiReady: false, reason: 'Koneksi Gemini API gagal.' };
     return sendJson(res, 502, {
       error: 'Gagal memperoleh respons dari Gemini API.'
     });
@@ -209,13 +262,16 @@ function serveStaticDist(req, res) {
   fs.createReadStream(filePath).pipe(res);
 }
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
   if (req.method === 'GET' && urlPath === '/api/health') {
+    const probe = await probeGeminiReadiness();
     return sendJson(res, 200, {
       ok: true,
-      hasApiKey: Boolean(process.env.GEMINI_API_KEY),
+      hasApiKey: probe.hasApiKey,
+      apiReady: probe.apiReady,
+      reason: probe.reason,
       model: GEMINI_MODEL
     });
   }

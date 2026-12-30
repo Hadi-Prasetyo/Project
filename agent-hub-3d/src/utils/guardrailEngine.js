@@ -150,14 +150,16 @@ export async function executeAgentViaGemini({ agentId, brief, tier, config }) {
 export async function checkGeminiBackendHealth() {
   try {
     const res = await fetch('/api/health');
-    if (!res.ok) return { online: false, hasApiKey: false, model: null };
+    if (!res.ok) return { online: false, hasApiKey: false, apiReady: false, reason: '', model: null };
     const data = await res.json();
     return {
       online: true,
       hasApiKey: Boolean(data.hasApiKey),
+      apiReady: Boolean(data.apiReady),
+      reason: data.reason || '',
       model: data.model || null
     };
   } catch {
-    return { online: false, hasApiKey: false, model: null };
+    return { online: false, hasApiKey: false, apiReady: false, reason: '', model: null };
   }
 }

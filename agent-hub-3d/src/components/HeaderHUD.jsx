@@ -168,13 +168,14 @@ export function HeaderHUD({
             <span>Ringkasan Sesi</span>
             <span
               id="gemini-status-pill"
+              title={geminiStatus.reason || ''}
               className={
-                geminiStatus.online && geminiStatus.hasApiKey
+                geminiStatus.apiReady
                   ? 'text-emerald-700 dark:text-emerald-400 font-bold'
                   : 'text-slate-700 dark:text-slate-300 font-semibold'
               }
             >
-              {geminiStatus.online && geminiStatus.hasApiKey
+              {geminiStatus.apiReady
                 ? `Gemini Live (${geminiStatus.model})`
                 : 'Mode Lokal'}
             </span>

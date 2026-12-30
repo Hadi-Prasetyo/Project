@@ -27,6 +27,7 @@ export function ResellerModal({ isOpen, config, onClose, onApplyConfig }) {
     if (!dialog) return;
 
     const handleClose = () => onClose();
+    dialog.setAttribute('closedby', 'any');
     dialog.addEventListener('close', handleClose);
 
     // Fallback light-dismiss for browsers without native <dialog closedby="any">.
@@ -82,7 +83,6 @@ export function ResellerModal({ isOpen, config, onClose, onApplyConfig }) {
       ref={dialogRef}
       id="reseller-modal"
       className="reseller-dialog"
-      {...{ closedby: 'any' }}
       aria-labelledby="reseller-modal-title"
     >
       <div className="glass-overlay rounded-2xl w-full p-5 text-slate-900 dark:text-slate-100">

@@ -24,32 +24,29 @@ export function HeaderHUD({
   const accentWord = brandParts.length > 0 ? brandParts[brandParts.length - 1] : 'AGENT HUB';
 
   return (
-    <header className="fixed top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 flex flex-wrap justify-between items-start gap-2.5 pointer-events-none z-20">
+    <header className="fixed top-4 left-4 right-4 flex flex-wrap justify-between items-start gap-3 pointer-events-none z-20">
       <div className="flex flex-col items-start gap-2 pointer-events-auto">
-        <div className="solid-surface rounded-xl px-3.5 py-2.5 flex items-center gap-3">
-          <div className="relative w-10 h-10 rounded-lg bg-slate-900 dark:bg-sky-400 text-white dark:text-slate-950 flex items-center justify-center font-display font-bold text-sm shrink-0">
+        <div className="glass-panel rounded-2xl px-4 py-3 flex items-center gap-3">
+          {/* Sky-to-indigo monogram preserved from original source brief (R-37 user override on R-01). */}
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white font-display font-bold text-sm shadow-md shrink-0">
             <span id="hud-brand-monogram">{monogram}</span>
-            <span
-              className="absolute top-1 right-1 w-2 h-2 rounded-sm bg-sky-400 dark:bg-slate-950"
-              aria-hidden="true"
-            />
           </div>
           <div>
             <h1
               id="hud-brand-title"
-              className="text-sm sm:text-base font-bold tracking-tight leading-tight text-slate-900 dark:text-slate-100"
+              className="text-sm sm:text-base font-extrabold tracking-tight leading-tight text-slate-900 dark:text-slate-100"
             >
               {leadWords}
-              <span className="text-sky-700 dark:text-sky-400">{accentWord}</span> 3D
+              <span className="text-sky-600 dark:text-sky-400">{accentWord}</span> 3D
             </h1>
             <p className="text-xs text-slate-600 dark:text-slate-300 font-medium flex items-center gap-1.5 mt-0.5">
               <span
-                className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400 inline-block shrink-0"
+                className="w-2 h-2 rounded-full bg-emerald-500 inline-block shrink-0"
                 aria-hidden="true"
               />
               <span id="hud-agency-name">{config.agencyName}</span>
               <span aria-hidden="true">·</span>
-              <span id="scene-ready-label">{isMotionPaused ? 'Animasi Dijeda' : 'Siap'}</span>
+              <span id="scene-ready-label">{isMotionPaused ? 'Dijeda' : 'Online'}</span>
             </p>
           </div>
         </div>
@@ -61,7 +58,7 @@ export function HeaderHUD({
           aria-expanded={isDrawerOpen}
           aria-controls="dispatcher-drawer"
           onClick={onToggleDrawer}
-          className="solid-surface hud-btn rounded-xl px-3.5 text-xs font-bold text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2"
+          className="glass-panel hud-btn rounded-xl px-3.5 text-xs font-bold text-slate-900 dark:text-slate-100 hover:ring-2 hover:ring-sky-500/50 flex items-center gap-2"
         >
           <svg
             className="w-4 h-4 text-sky-700 dark:text-sky-400 shrink-0"
@@ -74,11 +71,11 @@ export function HeaderHUD({
             <rect x="3" y="3" width="14" height="14" rx="2.5" />
             <path d="M6.5 7.5h7M6.5 10.5h7M6.5 13.5h4.5" />
           </svg>
-          <span>Task Dispatcher &amp; Skill Agen</span>
+          <span>Task Dispatcher &amp; Guardrail</span>
         </button>
       </div>
 
-      <div className="flex flex-col items-end gap-2 pointer-events-auto">
+      <div className="flex flex-col items-end gap-2.5 pointer-events-auto">
         <div className="flex items-center gap-2">
           <button
             id="toggle-motion"
@@ -87,7 +84,7 @@ export function HeaderHUD({
             aria-label={isMotionPaused ? 'Putar animasi 3D' : 'Jeda animasi 3D'}
             title="Jeda atau putar animasi 3D"
             onClick={onToggleMotion}
-            className="solid-surface hud-btn rounded-xl px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5"
+            className="glass-panel hud-btn rounded-full px-3.5 text-xs font-semibold text-slate-900 dark:text-slate-100 hover:ring-2 hover:ring-sky-400/50 flex items-center gap-1.5"
           >
             {isMotionPaused ? (
               <svg className="w-4 h-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -109,7 +106,7 @@ export function HeaderHUD({
             type="button"
             aria-label="Buka pengaturan Mode Reseller"
             onClick={onOpenReseller}
-            className="solid-surface hud-btn rounded-xl px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5"
+            className="glass-panel hud-btn rounded-full px-3.5 text-xs font-semibold text-slate-900 dark:text-slate-100 hover:ring-2 hover:ring-indigo-400/50 flex items-center gap-1.5"
           >
             <svg
               className="w-4 h-4 shrink-0"
@@ -130,7 +127,7 @@ export function HeaderHUD({
             type="button"
             aria-pressed={isNightMode}
             onClick={onToggleLighting}
-            className="solid-surface hud-btn rounded-xl px-3.5 text-xs font-semibold text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5"
+            className="glass-panel hud-btn rounded-full px-4 text-xs font-semibold text-slate-900 dark:text-slate-100 hover:ring-2 hover:ring-sky-400/50 flex items-center gap-2"
           >
             {isNightMode ? (
               <svg
@@ -161,41 +158,39 @@ export function HeaderHUD({
         </div>
 
         <div
-          className="solid-surface rounded-xl px-3.5 py-2.5 hidden sm:block w-64"
+          className="glass-panel rounded-2xl px-3.5 py-2.5 hidden sm:block w-60"
           aria-label="Ringkasan validasi brief sesi ini"
         >
-          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-2">
-            <span>Ringkasan Sesi</span>
+          <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-2">
+            <span>Aktivitas Sesi</span>
             <span
               id="gemini-status-pill"
               title={geminiStatus.reason || ''}
               className={
                 geminiStatus.apiReady
                   ? 'text-emerald-700 dark:text-emerald-400 font-bold'
-                  : 'text-slate-700 dark:text-slate-300 font-semibold'
+                  : 'text-sky-700 dark:text-sky-300 font-semibold'
               }
             >
-              {geminiStatus.apiReady
-                ? `Gemini Live (${geminiStatus.model})`
-                : 'Mode Lokal'}
+              {geminiStatus.apiReady ? `Gemini (${geminiStatus.model})` : '4 Agen Aktif'}
             </span>
           </div>
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-lg bg-slate-100 dark:bg-slate-800 py-1.5 px-1">
+            <div className="rounded-lg bg-slate-500/10 py-1.5 px-1">
               <div className="text-[11px] text-slate-600 dark:text-slate-300">Diuji</div>
-              <div id="session-tested" className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              <div id="session-tested" className="text-sm font-extrabold text-sky-700 dark:text-sky-400">
                 {sessionMetrics.tested}
               </div>
             </div>
-            <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950 py-1.5 px-1">
-              <div className="text-[11px] text-emerald-800 dark:text-emerald-200">Lolos</div>
-              <div id="session-passed" className="text-sm font-bold text-emerald-800 dark:text-emerald-200">
+            <div className="rounded-lg bg-emerald-500/10 py-1.5 px-1">
+              <div className="text-[11px] text-emerald-800 dark:text-emerald-300">Lolos</div>
+              <div id="session-passed" className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400">
                 {sessionMetrics.passed}
               </div>
             </div>
-            <div className="rounded-lg bg-rose-50 dark:bg-rose-950 py-1.5 px-1">
-              <div className="text-[11px] text-rose-800 dark:text-rose-200">Diblokir</div>
-              <div id="session-blocked" className="text-sm font-bold text-rose-800 dark:text-rose-200">
+            <div className="rounded-lg bg-rose-500/10 py-1.5 px-1">
+              <div className="text-[11px] text-rose-800 dark:text-rose-300">Diblokir</div>
+              <div id="session-blocked" className="text-sm font-extrabold text-rose-700 dark:text-rose-400">
                 {sessionMetrics.blocked}
               </div>
             </div>

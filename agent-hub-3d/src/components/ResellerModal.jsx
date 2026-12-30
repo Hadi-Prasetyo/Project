@@ -85,7 +85,7 @@ export function ResellerModal({ isOpen, config, onClose, onApplyConfig }) {
       className="reseller-dialog"
       aria-labelledby="reseller-modal-title"
     >
-      <div className="glass-overlay rounded-2xl w-full p-5 text-slate-900 dark:text-slate-100">
+      <div className="glass-panel rounded-2xl w-full p-5 text-slate-900 dark:text-slate-100">
         <div className="flex items-start justify-between gap-2 mb-4">
           <div>
             <h2 id="reseller-modal-title" className="text-base font-bold">

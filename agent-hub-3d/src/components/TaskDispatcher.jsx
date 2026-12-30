@@ -90,7 +90,7 @@ export function TaskDispatcher({
         isOpen ? 'translate-x-0' : '-translate-x-[120%]'
       }`}
     >
-      <div className="solid-surface rounded-2xl p-4 flex flex-col h-full overflow-y-auto no-scrollbar">
+      <div className="glass-panel rounded-2xl p-4 flex flex-col h-full overflow-y-auto no-scrollbar">
         <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-700">
           <div>
             <h2 className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100">

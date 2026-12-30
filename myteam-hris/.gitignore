@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+api/public/
+api/uploads/*.webp
+apps/android-cam/.gradle/
+apps/android-cam/build/
+apps/android-cam/app/build/
+apps/android-cam/local.properties
